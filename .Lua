@@ -1155,17 +1155,45 @@ end
 -- >>> FIN PARTE 4 (sigue la Parte 5) <<<
 -- >>> PARTE 5/5 <<<
 
--- === UI (pestañas) ===
+-- === UI (WindUI: temas de color + pestañas laterales) ===
+WindUI.TransparencyValue = 0.45
+
+local function tema(nombre, acento, fondo, texto)
+    pcall(function()
+        WindUI:AddTheme({
+            Name = nombre,
+            Accent = Color3.fromHex(acento),
+            Dialog = Color3.fromHex(fondo),
+            Outline = Color3.fromHex(acento),
+            Text = Color3.fromHex(texto),
+            Placeholder = Color3.fromHex("#9aa0a6"),
+            Background = Color3.fromHex(fondo),
+            Button = Color3.fromHex(acento),
+            Icon = Color3.fromHex(texto),
+        })
+    end)
+end
+
+tema("Azul",     "#1e6bff", "#0a1a3a", "#ffffff")
+tema("Rojo",     "#e02424", "#2a0a0a", "#ffffff")
+tema("Blanco",   "#e8e8e8", "#f4f4f4", "#111111")
+tema("Verde",    "#22c55e", "#0a2a14", "#ffffff")
+tema("Amarillo", "#facc15", "#2a2405", "#ffffff")
+
 local Window
 local okW, errW = pcall(function()
-    Window = library:CreateWindow({
-        Title = "ISAÍAS HUB PRIV v2",
-        Subtitle = "Créditos: Isaías | Elerium v2",
-        Icon = "skull",
-        Size = UDim2.fromOffset(620, 480),
+    Window = WindUI:CreateWindow({
+        Title = "Isaías Hub Priv v2",
+        Author = "Muscle Legends",
+        Folder = "IsaiasHubPriv",
+        Transparent = true,
+        Theme = "Azul",
     })
+    WindUI:SetTheme("Azul")
 end)
-if not okW then warn("[Hub] CreateWindow falló: " .. tostring(errW)) end
+if not okW or not Window then
+    warn("[Hub] CreateWindow falló: " .. tostring(errW))
+end
 
 local function SafeCall(fn, ...)
     local ok, res = pcall(fn, ...)
@@ -1173,302 +1201,230 @@ local function SafeCall(fn, ...)
     return ok and res or nil
 end
 
+-- WindUI puede llamar a los callbacks al crear los elementos:
+-- se ignoran hasta que la interfaz termina de construirse.
+local uiReady = false
+local function gate(cb)
+    return function(...) if uiReady then cb(...) end end
+end
+
+local function Sw(tab, title, default, cb)
+    SafeCall(function() tab:Toggle({ Title = title, Value = default and true or false, Callback = gate(cb) }) end)
+end
+local function Btn(tab, title, cb)
+    SafeCall(function() tab:Button({ Title = title, Callback = cb }) end)
+end
+local function Inp(tab, title, placeholder, cb)
+    SafeCall(function() tab:Input({ Title = title, Value = "", Placeholder = placeholder or "", Callback = gate(cb) }) end)
+end
+local function Sld(tab, title, min, max, default, cb)
+    SafeCall(function() tab:Slider({ Title = title, Value = { Min = min, Max = max, Default = default }, Callback = gate(cb) }) end)
+end
+local function Drop(tab, title, values, default, cb)
+    SafeCall(function() tab:Dropdown({ Title = title, Values = values, Value = default, Callback = gate(cb) }) end)
+end
+local function NewTab(title, icon)
+    return SafeCall(function() return Window:Tab({ Title = title, Icon = icon }) end)
+end
+
 if Window then
-    -- Pestaña: FARM & REPS
-    local tabFarm = SafeCall(function() return Window:Tab({ Title = "Farm & Reps", Icon = "dumbbell" }) end)
+    ------------------------------------------------------------------
+    -- FARM & REPS
+    ------------------------------------------------------------------
+    local tabFarm = NewTab("Farm & Reps", "dumbbell")
     if tabFarm then
-        SafeCall(function() tabFarm:Dropdown({
-            Title = "Velocidad de Reps",
-            Values = { "Normal", "Fast", "Ultra" },
-            Value = "Normal",
-            Callback = function(o)
-                State.RepMode = (o == "Fast" and "fast") or (o == "Ultra" and "ultra") or "normal"
-            end,
-        }) end)
-        SafeCall(function() tabFarm:Toggle({
-            Title = "Auto Rep Farm",
-            Value = false,
-            Callback = function(e) if e then StartAutoRep() else StopAutoRep() end end,
-        }) end)
-        SafeCall(function() tabFarm:Toggle({
-            Title = "Auto Equipar Pesa",
-            Value = false,
-            Callback = function(e)
-                State.AutoEquipWeight = e
-                if e then
-                    task.spawn(function()
-                        while State.Alive and State.AutoEquipWeight do
-                            pcall(EquipWeightOnce)
-                            task.wait(1)
-                        end
-                    end)
-                end
-            end,
-        }) end)
+        Drop(tabFarm, "Velocidad de Reps", { "Normal", "Fast", "Ultra" }, "Normal", function(o)
+            State.RepMode = (o == "Fast" and "fast") or (o == "Ultra" and "ultra") or "normal"
+        end)
+        Sw(tabFarm, "Auto Rep Farm", false, function(e)
+            if e then StartAutoRep() else StopAutoRep() end
+        end)
+        Sw(tabFarm, "Auto Equipar Pesa", false, function(e)
+            State.AutoEquipWeight = e
+            if e then
+                task.spawn(function()
+                    while State.Alive and State.AutoEquipWeight do
+                        pcall(EquipWeightOnce)
+                        task.wait(1)
+                    end
+                end)
+            end
+        end)
     end
 
-    -- Pestaña: REBIRTHS
-    local tabReb = SafeCall(function() return Window:Tab({ Title = "Rebirths", Icon = "refresh-cw" }) end)
+    ------------------------------------------------------------------
+    -- REBIRTHS
+    ------------------------------------------------------------------
+    local tabReb = NewTab("Rebirths", "refresh-cw")
     if tabReb then
-        SafeCall(function() tabReb:Toggle({
-            Title = "Auto Rebirth Normal",
-            Value = false,
-            Callback = function(e) State.AutoFarmingNormal = e; if e then DoRebirthLoop("AutoFarmingNormal", false, false) end end,
-        }) end)
-        SafeCall(function() tabReb:Toggle({
-            Title = "Auto Rebirth Packs",
-            Value = false,
-            Callback = function(e) State.AutoFarmingRebirth = e; if e then DoRebirthLoop("AutoFarmingRebirth", true, false) end end,
-        }) end)
-        SafeCall(function() tabReb:Toggle({
-            Title = "⚡ Fast Rebirth",
-            Value = false,
-            Callback = function(e) State.FastRebirth = e; if e then DoRebirthLoop("FastRebirth", true, true) end end,
-        }) end)
-        SafeCall(function() tabReb:Toggle({
-            Title = "Reequipar pesa al renacer",
-            Value = true,
-            Callback = function(e) State.ReequipWeightAfterRebirth = e end,
-        }) end)
-        SafeCall(function() tabReb:Toggle({
-            Title = "Pet/Aura 2x renacimientos",
-            Value = true,
-            Callback = function(e) State.RebirthBoost = e end,
-        }) end)
+        Sw(tabReb, "Auto Rebirth Normal", false, function(e)
+            State.AutoFarmingNormal = e
+            if e then DoRebirthLoop("AutoFarmingNormal", false, false) end
+        end)
+        Sw(tabReb, "Auto Rebirth Packs", false, function(e)
+            State.AutoFarmingRebirth = e
+            if e then DoRebirthLoop("AutoFarmingRebirth", true, false) end
+        end)
+        Sw(tabReb, "Fast Rebirth", false, function(e)
+            State.FastRebirth = e
+            if e then DoRebirthLoop("FastRebirth", true, true) end
+        end)
+        Sw(tabReb, "Reequipar pesa al renacer", true, function(e) State.ReequipWeightAfterRebirth = e end)
+        Sw(tabReb, "Pet/Aura 2x renacimientos", true, function(e) State.RebirthBoost = e end)
     end
 
-    -- Pestaña: PETS
-    local tabPets = SafeCall(function() return Window:Tab({ Title = "Pets", Icon = "paw-print" }) end)
+    ------------------------------------------------------------------
+    -- PETS
+    ------------------------------------------------------------------
+    local tabPets = NewTab("Pets", "paw-print")
     if tabPets then
-        SafeCall(function() tabPets:Input({
-            Title = "Mascotas a vender (separadas por coma)",
-            Value = "",
-            Callback = function(txt) State.AutoSell.SelectedPets = ParseNames(txt) end,
-        }) end)
-        SafeCall(function() tabPets:Toggle({
-            Title = "Mantener 1 por tipo",
-            Value = false,
-            Callback = function(e) State.AutoSell.KeepOnePerType = e end,
-        }) end)
-        SafeCall(function() tabPets:Toggle({
-            Title = "AUTO SELL",
-            Value = false,
-            Callback = function(e) if e then StartAutoSell() else State.AutoSell.Enabled = false end end,
-        }) end)
-        SafeCall(function() tabPets:Input({
-            Title = "Mascotas a evolucionar (separadas por coma)",
-            Value = "",
-            Callback = function(txt) State.AutoEvo.SelectedPets = ParseNames(txt) end,
-        }) end)
-        SafeCall(function() tabPets:Toggle({
-            Title = "AUTO EVO",
-            Value = false,
-            Callback = function(e) if e then StartAutoEvo() else State.AutoEvo.Enabled = false end end,
-        }) end)
+        Inp(tabPets, "Mascotas a vender", "nombres separados por coma", function(txt)
+            State.AutoSell.SelectedPets = ParseNames(txt)
+        end)
+        Sw(tabPets, "Mantener 1 por tipo", false, function(e) State.AutoSell.KeepOnePerType = e end)
+        Sw(tabPets, "AUTO SELL", false, function(e)
+            if e then StartAutoSell() else State.AutoSell.Enabled = false end
+        end)
+        Inp(tabPets, "Mascotas a evolucionar", "nombres separados por coma", function(txt)
+            State.AutoEvo.SelectedPets = ParseNames(txt)
+        end)
+        Sw(tabPets, "AUTO EVO", false, function(e)
+            if e then StartAutoEvo() else State.AutoEvo.Enabled = false end
+        end)
     end
 
-    -- Pestaña: CHAOS PACK
-    local tabChaos = SafeCall(function() return Window:Tab({ Title = "Pack del Caos", Icon = "flame" }) end)
+    ------------------------------------------------------------------
+    -- PACK DEL CAOS
+    ------------------------------------------------------------------
+    local tabChaos = NewTab("Pack del Caos", "flame")
     if tabChaos then
-        SafeCall(function() tabChaos:Toggle({
-            Title = "Equipar Pack Vida (Mighty Monster)",
-            Value = false,
-            Callback = function(e)
-                if e then
-                    State.SpamPackType = "vida"; State.SpamPack = true; StartSpamPack()
-                elseif State.SpamPackType == "vida" then
-                    State.SpamPack = false
-                end
-            end,
-        }) end)
-        SafeCall(function() tabChaos:Toggle({
-            Title = "Equipar Pack Daño (Wild Wizard)",
-            Value = false,
-            Callback = function(e)
-                if e then
-                    State.SpamPackType = "dano"; State.SpamPack = true; StartSpamPack()
-                elseif State.SpamPackType == "dano" then
-                    State.SpamPack = false
-                end
-            end,
-        }) end)
-        SafeCall(function() tabChaos:Button({
-            Title = "Equipar Vida una vez",
-            Callback = function() pcall(function() EquipChaosPack("vida") end) end,
-        }) end)
-        SafeCall(function() tabChaos:Button({
-            Title = "Equipar Daño una vez",
-            Callback = function() pcall(function() EquipChaosPack("dano") end) end,
-        }) end)
+        Sw(tabChaos, "Equipar Pack Vida (Mighty Monster)", false, function(e)
+            if e then
+                State.SpamPackType = "vida"; State.SpamPack = true; StartSpamPack()
+            elseif State.SpamPackType == "vida" then
+                State.SpamPack = false
+            end
+        end)
+        Sw(tabChaos, "Equipar Pack Daño (Wild Wizard)", false, function(e)
+            if e then
+                State.SpamPackType = "dano"; State.SpamPack = true; StartSpamPack()
+            elseif State.SpamPackType == "dano" then
+                State.SpamPack = false
+            end
+        end)
+        Btn(tabChaos, "Equipar Vida una vez", function() pcall(function() EquipChaosPack("vida") end) end)
+        Btn(tabChaos, "Equipar Daño una vez", function() pcall(function() EquipChaosPack("dano") end) end)
     end
 
-    -- Pestaña: KILLS & BRAWL
-    local tabKills = SafeCall(function() return Window:Tab({ Title = "Kills & Brawl", Icon = "skull" }) end)
+    ------------------------------------------------------------------
+    -- KILLS & BRAWL
+    ------------------------------------------------------------------
+    local tabKills = NewTab("Kills & Brawl", "skull")
     if tabKills then
-        SafeCall(function() tabKills:Toggle({
-            Title = "Auto Kill Jugadores",
-            Value = false,
-            Callback = function(e) State.AutoKill = e; if e then StartAutoKill() end end,
-        }) end)
-        SafeCall(function() tabKills:Toggle({
-            Title = "Whitelist automática (amigos)",
-            Value = true,
-            Callback = function(e) State.AutoWhitelistFriends = e end,
-        }) end)
-        SafeCall(function() tabKills:Input({
-            Title = "Nombre del objetivo (Target Kill)",
-            Value = "",
-            Callback = function(txt) State.KillTarget = (txt ~= "" and txt) or nil end,
-        }) end)
-        SafeCall(function() tabKills:Toggle({
-            Title = "🎯 Target Kill",
-            Value = false,
-            Callback = function(e) State.KillTargetEnabled = e; if e then StartAutoKill() end end,
-        }) end)
-        SafeCall(function() tabKills:Toggle({
-            Title = "Fast Punch",
-            Value = false,
-            Callback = function(e) State.FastPunch = e; if e then StartFastPunch() end end,
-        }) end)
-        -- NUEVO: whitelist por nombre
-        SafeCall(function() tabKills:Input({
-            Title = "Agregar a whitelist (nombre)",
-            Value = "",
-            Callback = function(txt) if txt ~= "" then WhitelistPlayer(txt, true) end end,
-        }) end)
-        SafeCall(function() tabKills:Input({
-            Title = "Quitar de whitelist (nombre)",
-            Value = "",
-            Callback = function(txt) if txt ~= "" then WhitelistPlayer(txt, false) end end,
-        }) end)
+        Sw(tabKills, "Auto Kill Jugadores", false, function(e)
+            State.AutoKill = e
+            if e then StartAutoKill() end
+        end)
+        Sw(tabKills, "Whitelist automática (amigos)", true, function(e) State.AutoWhitelistFriends = e end)
+        Inp(tabKills, "Objetivo (Target Kill)", "nombre del jugador", function(txt)
+            local plr = FindPlayerByName(txt)
+            State.KillTarget = plr and plr.Name or nil
+            Notify("Target Kill", plr and ("Objetivo: " .. plr.Name) or "Jugador no encontrado.")
+        end)
+        Sw(tabKills, "Target Kill", false, function(e)
+            State.KillTargetEnabled = e
+            if e then StartAutoKill() end
+        end)
+        Sw(tabKills, "Fast Punch", false, function(e)
+            State.FastPunch = e
+            if e then StartFastPunch() end
+        end)
+        Inp(tabKills, "Agregar a whitelist", "nombre del jugador", function(txt) WhitelistPlayer(txt, true) end)
+        Inp(tabKills, "Quitar de whitelist", "nombre del jugador", function(txt) WhitelistPlayer(txt, false) end)
     end
 
-    -- NUEVO - Pestaña: BOSSES
-    local tabBoss = SafeCall(function() return Window:Tab({ Title = "Bosses", Icon = "swords" }) end)
+    ------------------------------------------------------------------
+    -- BOSSES
+    ------------------------------------------------------------------
+    local tabBoss = NewTab("Bosses", "swords")
     if tabBoss then
-        SafeCall(function() tabBoss:Toggle({
-            Title = "Auto Farm Bosses",
-            Value = false,
-            Callback = function(e) if e then StartBossFarm() else StopBossFarm() end end,
-        }) end)
+        Sw(tabBoss, "Auto Farm Bosses", false, function(e)
+            if e then StartBossFarm() else StopBossFarm() end
+        end)
         for _, bossName in ipairs({ "Boss1", "Boss2", "Boss3", "Boss4", "Boss5", "RainbowBoss" }) do
-            SafeCall(function() tabBoss:Toggle({
-                Title = "Atacar " .. bossName,
-                Value = true,
-                Callback = function(e) State.BossSelection[bossName] = e end,
-            }) end)
+            Sw(tabBoss, "Atacar " .. bossName, true, function(e) State.BossSelection[bossName] = e end)
         end
     end
 
-    -- Pestaña: JUGADOR
-    local tabPlayer = SafeCall(function() return Window:Tab({ Title = "Jugador", Icon = "user" }) end)
+    ------------------------------------------------------------------
+    -- JUGADOR
+    ------------------------------------------------------------------
+    local tabPlayer = NewTab("Jugador", "user")
     if tabPlayer then
-        SafeCall(function() tabPlayer:Slider({
-            Title = "Velocidad",
-            Value = 16, Min = 16, Max = 250,
-            Callback = function(v) State.WalkSpeed = v; ApplyMovement() end,
-        }) end)
-        SafeCall(function() tabPlayer:Slider({
-            Title = "Salto",
-            Value = 50, Min = 50, Max = 300,
-            Callback = function(v) State.JumpPower = v; ApplyMovement() end,
-        }) end)
-        SafeCall(function() tabPlayer:Toggle({
-            Title = "Noclip",
-            Value = false,
-            Callback = function(e) State.Noclip = e end,
-        }) end)
-        SafeCall(function() tabPlayer:Toggle({
-            Title = "Salto Infinito",
-            Value = false,
-            Callback = function(e) State.InfJump = e end,
-        }) end)
-        SafeCall(function() tabPlayer:Toggle({
-            Title = "Anti-AFK",
-            Value = true,
-            Callback = function(e) State.AntiAFK = e end,
-        }) end)
-        SafeCall(function() tabPlayer:Toggle({
-            Title = "Mostrar barras de vida",
-            Value = false,
-            Callback = function(e)
-                State.ShowHealth = e
-                if not e then HPClear(HP.bars) end
-            end,
-        }) end)
-        SafeCall(function() tabPlayer:Toggle({
-            Title = "Mostrar mi propia vida",
-            Value = true,
-            Callback = function(e) State.ShowOwnHP = e end,
-        }) end)
-        SafeCall(function() tabPlayer:Toggle({
-            Title = "Mostrar vida de bosses",
-            Value = false,
-            Callback = function(e)
-                State.ShowBossHP = e
-                if not e then HPClear(HP.boss) end
-            end,
-        }) end)
-        SafeCall(function() tabPlayer:Toggle({
-            Title = "Anti Lag",
-            Value = false,
-            Callback = function(e) State.AntiLag = e; if e then StartAntiLag() end end,
-        }) end)
-        SafeCall(function() tabPlayer:Button({
-            Title = "Optimizar rendimiento",
-            Callback = OptimizeGraphics,
-        }) end)
-        SafeCall(function() tabPlayer:Button({
-            Title = "Restaurar gráficos",
-            Callback = RestoreGraphics,
-        }) end)
+        Sld(tabPlayer, "Velocidad", 16, 250, 16, function(v) State.WalkSpeed = v; ApplyMovement() end)
+        Sld(tabPlayer, "Salto", 50, 300, 50, function(v) State.JumpPower = v; ApplyMovement() end)
+        Sw(tabPlayer, "Noclip", false, function(e) State.Noclip = e end)
+        Sw(tabPlayer, "Salto Infinito", false, function(e) State.InfJump = e end)
+        Sw(tabPlayer, "Anti-AFK", true, function(e) State.AntiAFK = e end)
+        Sw(tabPlayer, "Mostrar barras de vida", false, function(e)
+            State.ShowHealth = e
+            if not e then HPClear(HP.bars) end
+        end)
+        Sw(tabPlayer, "Mostrar mi propia vida", true, function(e) State.ShowOwnHP = e end)
+        Sw(tabPlayer, "Mostrar vida de bosses", false, function(e)
+            State.ShowBossHP = e
+            if not e then HPClear(HP.boss) end
+        end)
+        Sw(tabPlayer, "Anti Lag", false, function(e)
+            State.AntiLag = e
+            if e then StartAntiLag() end
+        end)
+        Btn(tabPlayer, "Optimizar rendimiento", OptimizeGraphics)
+        Btn(tabPlayer, "Restaurar gráficos", RestoreGraphics)
     end
 
-    -- Pestaña: UTILIDADES
-    local tabUtil = SafeCall(function() return Window:Tab({ Title = "Utilidades", Icon = "wrench" }) end)
+    ------------------------------------------------------------------
+    -- UTILIDADES
+    ------------------------------------------------------------------
+    local tabUtil = NewTab("Utilidades", "wrench")
     if tabUtil then
-        SafeCall(function() tabUtil:Button({
-            Title = "Guardar posición del portal",
-            Callback = SavePortalPos,
-        }) end)
-        SafeCall(function() tabUtil:Button({
-            Title = "Ir al portal",
-            Callback = TeleportToPortal,
-        }) end)
-        SafeCall(function() tabUtil:Button({
-            Title = "Guardar posición del gimnasio cero",
-            Callback = SaveGymPos,
-        }) end)
-        SafeCall(function() tabUtil:Button({
-            Title = "Ir al gimnasio cero",
-            Callback = TeleportToGym,
-        }) end)
-        SafeCall(function() tabUtil:Toggle({
-            Title = "Auto Girar Ruleta",
-            Value = false,
-            Callback = function(e) State.AutoSpinWheel = e end,
-        }) end)
-        SafeCall(function() tabUtil:Button({
-            Title = "Ver contador de renas / ping / FPS",
-            Callback = RebirthReport,
-        }) end)
+        Btn(tabUtil, "Guardar posición del portal", SavePortalPos)
+        Btn(tabUtil, "Ir al portal", TeleportToPortal)
+        Btn(tabUtil, "Guardar posición del gimnasio cero", SaveGymPos)
+        Btn(tabUtil, "Ir al gimnasio cero", TeleportToGym)
+        Sw(tabUtil, "Auto Girar Ruleta", false, function(e) State.AutoSpinWheel = e end)
+        Btn(tabUtil, "Ver renas / ping / FPS", RebirthReport)
     end
 
-    -- Pestaña: EVENTO NAVIDAD
-    local tabXmas = SafeCall(function() return Window:Tab({ Title = "Evento Navidad", Icon = "gift" }) end)
+    ------------------------------------------------------------------
+    -- EVENTO NAVIDAD (update)
+    ------------------------------------------------------------------
+    local tabXmas = NewTab("Evento Navidad", "gift")
     if tabXmas then
-        SafeCall(function() tabXmas:Toggle({
-            Title = "Auto Christmas Boss (solo teletransporte)",
-            Value = false,
-            Callback = function(e) State.AutoChristmasBoss = e; if e then StartChristmas() end end,
-        }) end)
-        SafeCall(function() tabXmas:Toggle({
-            Title = "Auto Christmas Spots (solo teletransporte)",
-            Value = false,
-            Callback = function(e) State.AutoChristmasSpots = e; if e then StartChristmas() end end,
-        }) end)
+        Sw(tabXmas, "Auto Christmas Boss (solo teletransporte)", false, function(e)
+            State.AutoChristmasBoss = e
+            if e then StartChristmas() end
+        end)
+        Sw(tabXmas, "Auto Christmas Spots (solo teletransporte)", false, function(e)
+            State.AutoChristmasSpots = e
+            if e then StartChristmas() end
+        end)
+    end
+
+    ------------------------------------------------------------------
+    -- AJUSTES (color del menú)
+    ------------------------------------------------------------------
+    local tabSet = NewTab("Ajustes", "settings")
+    if tabSet then
+        Drop(tabSet, "Color del menú", { "Azul", "Rojo", "Blanco", "Verde", "Amarillo" }, "Azul", function(c)
+            pcall(function() WindUI:SetTheme(c) end)
+        end)
+        Btn(tabSet, "Detener script (apagar todo)", function()
+            if env.IsaiasHubDestroy then pcall(env.IsaiasHubDestroy) end
+        end)
     end
 end
+uiReady = true
 
 -- === CONEXIONES y bucles ===
 Track(RunService.Stepped:Connect(function()
@@ -1531,7 +1487,6 @@ env.IsaiasHubDestroy = function()
     HPClear(HP.boss)
     pcall(function() healthGui:Destroy() end)
     pcall(function() if Window and Window.Destroy then Window:Destroy() end end)
-    pcall(function() if library and library.Unload then library:Unload() end end)
     env.IsaiasHubDestroy = nil
     Notify("Hub", "Script detenido correctamente.")
 end
