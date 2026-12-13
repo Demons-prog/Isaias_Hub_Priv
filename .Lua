@@ -1,6 +1,6 @@
 --==================================================
--- ISAÍAS HUB PRIV v2 (ELERIUM) - Optimizado y corregido
--- UI: Elerium v2 | Créditos: Isaías
+-- ISAÍAS HUB PRIV v2 (WINDUI) - Optimizado y corregido
+-- UI: WindUI | Créditos: Isaías
 -- PARTE 1/5  (pega las 5 partes en orden, una debajo de otra)
 --==================================================
 
@@ -52,17 +52,16 @@ local State = {
 local Connections = {}
 local function Track(c) table.insert(Connections, c); return c end
 
--- === CARGAR ELERIUM ===
-local library
-for _, url in ipairs({
-    "https://raw.githubusercontent.com/memejames/elerium-v2-ui-library/main/Library",
-    "https://raw.githubusercontent.com/memejames/elerium-v2-ui-library/refs/heads/main/Library",
-}) do
-    local ok, lib = pcall(function() return loadstring(game:HttpGet(url, true))() end)
-    if ok and lib then library = lib; break end
+-- === CARGAR WINDUI ===
+local WindUI
+do
+    local ok, lib = pcall(function()
+        return loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
+    end)
+    if ok and lib then WindUI = lib end
 end
-if not library then
-    return warn("[Hub] No se pudo cargar Elerium.")
+if not WindUI then
+    return warn("[Hub] No se pudo cargar WindUI.")
 end
 
 local function Notify(titulo, texto)
@@ -249,6 +248,7 @@ local frames = 0
 Track(RunService.Heartbeat:Connect(function() frames = frames + 1 end))
 
 -- >>> FIN PARTE 1 (sigue la Parte 2) <<<
+
 -- >>> PARTE 2/5 <<<
 
 -- === AUTO REP ===
@@ -525,6 +525,7 @@ local function EquipRebirthBoost()
 end
 
 -- >>> FIN PARTE 2 (sigue la Parte 3) <<<
+
 -- >>> PARTE 3/5 <<<
 
 -- === FAST PUNCH / SPAM PACK ===
@@ -581,7 +582,7 @@ local function PosOf(inst)
     if inst:IsA("Attachment") then return inst.WorldPosition end
     if inst:IsA("Model") then
         local ok, cf = pcall(function() return inst:GetPivot() end)
-                if ok and cf then return cf.Position end
+        if ok and cf then return cf.Position end
         local pp = inst.PrimaryPart or inst:FindFirstChildWhichIsA("BasePart", true)
         return pp and pp.Position or nil
     end
@@ -770,6 +771,7 @@ local function UpdateRebirthCounter()
 end
 
 -- >>> FIN PARTE 3 (sigue la Parte 4) <<<
+
 -- >>> PARTE 4/5 <<<
 
 -- === JUGADORES / KILL ===
@@ -1089,7 +1091,7 @@ local PORTAL = { Saved = nil }
 local function SavePortalPos()
     local hrp = GetHRP()
     if hrp then
-                PORTAL.Saved = hrp.CFrame
+        PORTAL.Saved = hrp.CFrame
         Notify("Portal", "Posición guardada.")
     end
 end
@@ -1153,6 +1155,7 @@ local function RestoreGraphics()
 end
 
 -- >>> FIN PARTE 4 (sigue la Parte 5) <<<
+
 -- >>> PARTE 5/5 <<<
 
 -- === UI (WindUI: temas de color + pestañas laterales) ===
