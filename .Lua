@@ -1,6 +1,6 @@
 --==================================================
--- ISAÍAS HUB PRIV v2 (ELERIUM) - Optimizado y corregido
--- UI: Elerium v2 | Créditos: Isaías
+-- ISAÍAS HUB PRIV v2 (WINDUI) - Optimizado y corregido
+-- UI: WindUI | Créditos: Isaías
 
 -- ÍNDICE (busca el título con Ctrl+F)
 --   JUEGO / ESTADO / CARGAR ELERIUM / UTILIDADES
@@ -61,18 +61,17 @@ local State = {
 local Connections = {}
 local function Track(c) table.insert(Connections, c); return c end
 
--- === CARGAR ELERIUM ===
--- Consejo: reemplaza "main" por el hash de un commit para fijar la versión.
-local library
+-- === CARGAR WINDUI ===
+local WindUI
 for _, url in ipairs({
-    "https://raw.githubusercontent.com/memejames/elerium-v2-ui-library/main/Library",
-    "https://raw.githubusercontent.com/memejames/elerium-v2-ui-library/refs/heads/main/Library",
+    "https://github.com/Footagesus/WindUI/releases/latest/download/main.lua",
+    "https://raw.githubusercontent.com/Footagesus/WindUI/main/dist/main.lua",
 }) do
-    local ok, lib = pcall(function() return loadstring(game:HttpGet(url, true))() end)
-    if ok and lib then library = lib; break end
+    local ok, lib = pcall(function() return loadstring(game:HttpGet(url))() end)
+    if ok and lib then WindUI = lib; break end
 end
-if not library then
-    return warn("[Hub] No se pudo cargar Elerium.")
+if not WindUI then
+    return warn("[Hub] No se pudo cargar WindUI.")
 end
 
 local function Notify(titulo, texto)
@@ -1069,17 +1068,112 @@ local function RestoreGraphics()
     Notify("Rendimiento", "Gráficos restaurados.")
 end
 
--- === UI (pestañas) ===
+-- === UI (WindUI) ===
+-- Utilidades visuales en una sola tabla (evita pasar el límite de locales de Lua)
+local VIS = { Esp = false, Fullbright = false, Orig = nil }
+
+function VIS.ApplyEsp(p)
+    if p == player or not p.Character then return end
+    local h = p.Character:FindFirstChild("IsaiasESP")
+    if VIS.Esp and not h then
+        h = Instance.new("Highlight")
+        h.Name = "IsaiasESP"
+        h.FillTransparency = 0.5
+        h.Parent = p.Character
+    elseif not VIS.Esp and h then
+        h:Destroy()
+    end
+end
+
+function VIS.Hook(p)
+    if p == player then return end
+    Track(p.CharacterAdded:Connect(function()
+        task.wait(1)
+        VIS.ApplyEsp(p)
+    end))
+end
+for _, p in ipairs(Players:GetPlayers()) do VIS.Hook(p) end
+Track(Players.PlayerAdded:Connect(VIS.Hook))
+
+function VIS.SetFullbright(on)
+    if on then
+        if not VIS.Orig then
+            VIS.Orig = { Lighting.Brightness, Lighting.ClockTime, Lighting.GlobalShadows }
+        end
+        Lighting.Brightness = 3
+        Lighting.ClockTime = 14
+        Lighting.GlobalShadows = false
+    elseif VIS.Orig then
+        Lighting.Brightness = VIS.Orig[1]
+        Lighting.ClockTime = VIS.Orig[2]
+        Lighting.GlobalShadows = VIS.Orig[3]
+        VIS.Orig = nil
+    end
+    VIS.Fullbright = on
+end
+
+function VIS.PlayerNames()
+    local t = {}
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= player then table.insert(t, p.Name) end
+    end
+    return t
+end
+
+function VIS.StopAll()
+    StopAutoRep()
+    State.AutoFarmingNormal, State.AutoFarmingRebirth, State.FastRebirth = false, false, false
+    State.AutoFarmBoss = false
+    State.AutoKill, State.KillTargetEnabled = false, false
+    State.FastPunch, State.SpamPack = false, false
+    State.AutoSell.Enabled, State.AutoEvo.Enabled = false, false
+    State.AutoEquipWeight, State.AutoSpinWheel = false, false
+    State.AutoChristmasBoss, State.AutoChristmasSpots = false, false
+    Notify("Hub", "Todas las funciones detenidas.")
+end
+
+function VIS.Cleanup()
+    VIS.Esp = false
+    for _, p in ipairs(Players:GetPlayers()) do pcall(VIS.ApplyEsp, p) end
+    pcall(VIS.SetFullbright, false)
+end
+
+-- Temas de color
+local function AddColorTheme(nombre, acento, fondo, texto)
+    pcall(function()
+        WindUI:AddTheme({
+            Name = nombre,
+            Accent = Color3.fromHex(acento),
+            Dialog = Color3.fromHex(fondo),
+            Outline = Color3.fromHex(acento),
+            Text = Color3.fromHex(texto),
+            Placeholder = Color3.fromHex("#9aa0a6"),
+            Background = Color3.fromHex(fondo),
+            Button = Color3.fromHex(acento),
+            Icon = Color3.fromHex(texto),
+        })
+    end)
+end
+
+pcall(function() WindUI.TransparencyValue = 0.45 end)
+AddColorTheme("Azul",     "#1e6bff", "#0a1a3a", "#ffffff")
+AddColorTheme("Rojo",     "#e02424", "#2a0a0a", "#ffffff")
+AddColorTheme("Blanco",   "#e8e8e8", "#f4f4f4", "#111111")
+AddColorTheme("Verde",    "#22c55e", "#0a2a14", "#ffffff")
+AddColorTheme("Amarillo", "#facc15", "#2a2405", "#ffffff")
+
 local Window
 local okW, errW = pcall(function()
-    Window = library:CreateWindow({
-        Title = "ISAÍAS HUB PRIV v2",
-        Subtitle = "Créditos: Isaías | Elerium v2",
-        Icon = "skull",
-        Size = UDim2.fromOffset(620, 480),
+    Window = WindUI:CreateWindow({
+        Title = "Isaías Hub Priv",
+        Author = "Muscle Legends",
+        Folder = "IsaiasHub",
+        Transparent = true,
+        Theme = "Azul",
     })
 end)
 if not okW then warn("[Hub] CreateWindow falló: " .. tostring(errW)) end
+pcall(function() WindUI:SetTheme("Azul") end)
 
 local function SafeCall(fn, ...)
     local ok, res = pcall(fn, ...)
@@ -1219,7 +1313,7 @@ if Window then
     end
 
     -- Pestaña: KILLS & BRAWL
-    local tabKills = SafeCall(function() return Window:Tab({ Title = "Kills & Brawl", Icon = "skull" }) end)
+    local tabKills = SafeCall(function() return Window:Tab({ Title = "Kills & Brawl", Icon = "swords" }) end)
     if tabKills then
         SafeCall(function() tabKills:Toggle({
             Title = "Auto Kill Jugadores",
@@ -1253,12 +1347,12 @@ if Window then
     if tabPlayer then
         SafeCall(function() tabPlayer:Slider({
             Title = "Velocidad",
-            Value = 16, Min = 16, Max = 250,
+            Value = { Min = 16, Max = 250, Default = 16 },
             Callback = function(v) State.WalkSpeed = v; ApplyMovement() end,
         }) end)
         SafeCall(function() tabPlayer:Slider({
             Title = "Salto",
-            Value = 50, Min = 50, Max = 300,
+            Value = { Min = 50, Max = 300, Default = 50 },
             Callback = function(v) State.JumpPower = v; ApplyMovement() end,
         }) end)
         SafeCall(function() tabPlayer:Toggle({
@@ -1298,27 +1392,79 @@ if Window then
             Title = "Restaurar gráficos",
             Callback = RestoreGraphics,
         }) end)
+        SafeCall(function() tabPlayer:Button({
+            Title = "Resetear personaje",
+            Callback = function() local h = GetHum(); if h then h.Health = 0 end end,
+        }) end)
+    end
+
+    -- Pestaña: TELEPORT
+    local tabTp = SafeCall(function() return Window:Tab({ Title = "Teleport", Icon = "map-pin" }) end)
+    if tabTp then
+        local tpTarget
+        local dd = SafeCall(function() return tabTp:Dropdown({
+            Title = "Elegir jugador",
+            Values = VIS.PlayerNames(),
+            Callback = function(o) tpTarget = o end,
+        }) end)
+        SafeCall(function() tabTp:Button({
+            Title = "Teletransportarme al jugador",
+            Callback = function()
+                local p = tpTarget and Players:FindFirstChild(tpTarget)
+                local hrp = GetHRP()
+                if p and p.Character and hrp then hrp.CFrame = p.Character:GetPivot() end
+            end,
+        }) end)
+        SafeCall(function() tabTp:Button({
+            Title = "Actualizar lista de jugadores",
+            Callback = function()
+                if dd and dd.Refresh then dd:Refresh(VIS.PlayerNames()) end
+            end,
+        }) end)
+        SafeCall(function() tabTp:Button({
+            Title = "Guardar posición del portal",
+            Callback = SavePortalPos,
+        }) end)
+        SafeCall(function() tabTp:Button({
+            Title = "Ir al portal",
+            Callback = TeleportToPortal,
+        }) end)
+        SafeCall(function() tabTp:Button({
+            Title = "Guardar posición del gimnasio cero",
+            Callback = SaveGymPos,
+        }) end)
+        SafeCall(function() tabTp:Button({
+            Title = "Ir al gimnasio cero",
+            Callback = TeleportToGym,
+        }) end)
+    end
+
+    -- Pestaña: VISUAL
+    local tabVis = SafeCall(function() return Window:Tab({ Title = "Visual", Icon = "eye" }) end)
+    if tabVis then
+        SafeCall(function() tabVis:Toggle({
+            Title = "ESP jugadores",
+            Value = false,
+            Callback = function(e)
+                VIS.Esp = e
+                for _, p in ipairs(Players:GetPlayers()) do VIS.ApplyEsp(p) end
+            end,
+        }) end)
+        SafeCall(function() tabVis:Toggle({
+            Title = "Fullbright",
+            Value = false,
+            Callback = function(e) VIS.SetFullbright(e) end,
+        }) end)
+        SafeCall(function() tabVis:Slider({
+            Title = "Campo de visión (FOV)",
+            Value = { Min = 40, Max = 120, Default = 70 },
+            Callback = function(v) Workspace.CurrentCamera.FieldOfView = v end,
+        }) end)
     end
 
     -- Pestaña: UTILIDADES
     local tabUtil = SafeCall(function() return Window:Tab({ Title = "Utilidades", Icon = "wrench" }) end)
     if tabUtil then
-        SafeCall(function() tabUtil:Button({
-            Title = "Guardar posición del portal",
-            Callback = SavePortalPos,
-        }) end)
-        SafeCall(function() tabUtil:Button({
-            Title = "Ir al portal",
-            Callback = TeleportToPortal,
-        }) end)
-        SafeCall(function() tabUtil:Button({
-            Title = "Guardar posición del gimnasio cero",
-            Callback = SaveGymPos,
-        }) end)
-        SafeCall(function() tabUtil:Button({
-            Title = "Ir al gimnasio cero",
-            Callback = TeleportToGym,
-        }) end)
         SafeCall(function() tabUtil:Toggle({
             Title = "Auto Girar Ruleta",
             Value = false,
@@ -1338,6 +1484,29 @@ if Window then
             Title = "Auto Christmas Spots (solo teletransporte)",
             Value = false,
             Callback = function(e) State.AutoChristmasSpots = e; if e then StartChristmas() end end,
+        }) end)
+    end
+
+    -- Pestaña: MISC
+    local tabMisc = SafeCall(function() return Window:Tab({ Title = "Misc", Icon = "settings" }) end)
+    if tabMisc then
+        SafeCall(function() tabMisc:Dropdown({
+            Title = "Color del menú",
+            Values = { "Azul", "Rojo", "Blanco", "Verde", "Amarillo" },
+            Value = "Azul",
+            Callback = function(c) pcall(function() WindUI:SetTheme(c) end) end,
+        }) end)
+        SafeCall(function() tabMisc:Button({
+            Title = "Apagar todas las funciones",
+            Callback = VIS.StopAll,
+        }) end)
+        SafeCall(function() tabMisc:Button({
+            Title = "Reconectar (rejoin)",
+            Callback = function() game:GetService("TeleportService"):Teleport(game.PlaceId, player) end,
+        }) end)
+        SafeCall(function() tabMisc:Button({
+            Title = "Cerrar y descargar el hub",
+            Callback = function() if env.IsaiasHubDestroy then pcall(env.IsaiasHubDestroy) end end,
         }) end)
     end
 end
@@ -1406,7 +1575,7 @@ env.IsaiasHubDestroy = function()
     for plr in pairs(healthBars) do RemoveHealthBar(plr) end
     pcall(function() healthGui:Destroy() end)
     pcall(function() if Window and Window.Destroy then Window:Destroy() end end)
-    pcall(function() if library and library.Unload then library:Unload() end end)
+    pcall(VIS.Cleanup)
     env.IsaiasHubDestroy = nil
     Notify("Hub", "Script detenido correctamente.")
 end
