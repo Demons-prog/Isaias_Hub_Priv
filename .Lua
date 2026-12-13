@@ -248,6 +248,9 @@ end
 local frames = 0
 Track(RunService.Heartbeat:Connect(function() frames = frames + 1 end))
 
+-- >>> FIN PARTE 1 (sigue la Parte 2) <<<
+-- >>> PARTE 2/5 <<<
+
 -- === AUTO REP ===
 local REP_MODES = {
     normal = { batch = 55,  delay = 0.05 },
@@ -521,6 +524,9 @@ local function EquipRebirthBoost()
     return found
 end
 
+-- >>> FIN PARTE 2 (sigue la Parte 3) <<<
+-- >>> PARTE 3/5 <<<
+
 -- === FAST PUNCH / SPAM PACK ===
 local fastPunchRunning = false
 local function StartFastPunch()
@@ -575,7 +581,7 @@ local function PosOf(inst)
     if inst:IsA("Attachment") then return inst.WorldPosition end
     if inst:IsA("Model") then
         local ok, cf = pcall(function() return inst:GetPivot() end)
-        if ok and cf then return cf.Position end
+                if ok and cf then return cf.Position end
         local pp = inst.PrimaryPart or inst:FindFirstChildWhichIsA("BasePart", true)
         return pp and pp.Position or nil
     end
@@ -762,6 +768,9 @@ local function UpdateRebirthCounter()
         RebirthCounter.Last = tick()
     end
 end
+
+-- >>> FIN PARTE 3 (sigue la Parte 4) <<<
+-- >>> PARTE 4/5 <<<
 
 -- === JUGADORES / KILL ===
 local function IsWhitelisted(plr)
@@ -1080,7 +1089,7 @@ local PORTAL = { Saved = nil }
 local function SavePortalPos()
     local hrp = GetHRP()
     if hrp then
-        PORTAL.Saved = hrp.CFrame
+                PORTAL.Saved = hrp.CFrame
         Notify("Portal", "Posición guardada.")
     end
 end
@@ -1142,6 +1151,9 @@ local function RestoreGraphics()
     end)
     Notify("Rendimiento", "Gráficos restaurados.")
 end
+
+-- >>> FIN PARTE 4 (sigue la Parte 5) <<<
+-- >>> PARTE 5/5 <<<
 
 -- === UI (pestañas) ===
 local Window
