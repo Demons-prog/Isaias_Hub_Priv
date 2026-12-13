@@ -141,15 +141,20 @@ local function FormatNum(n)
     if neg then n = -n end
     local sign = neg and "-" or ""
     if n < 1000 then return sign .. tostring(math.floor(n + 0.5)) end
-    for _, step in ipairs(NUM_STEPS) do
-        if n >= step[1] then
-            local v = n / step[1]
+    for i, base in ipairs(NUM_STEPS) do
+        if n >= base[1] then
+            local st = base
+            local v = n / st[1]
+            if v >= 999.5 and i > 1 then -- 999 999 -> "1M" y no "1000K"
+                st = NUM_STEPS[i - 1]
+                v = n / st[1]
+            end
             local s = string.format(v >= 100 and "%.0f" or (v >= 10 and "%.1f" or "%.2f"), v)
             if s:find("%.") then
                 s = s:gsub("0+$", "")
                 s = s:gsub("%.$", "")
             end
-            return sign .. s .. step[2]
+            return sign .. s .. st[2]
         end
     end
     return sign .. tostring(math.floor(n))
@@ -248,7 +253,6 @@ local frames = 0
 Track(RunService.Heartbeat:Connect(function() frames = frames + 1 end))
 
 -- >>> FIN PARTE 1 (sigue la Parte 2) <<<
-
 -- >>> PARTE 2/5 <<<
 
 -- === AUTO REP ===
@@ -525,7 +529,6 @@ local function EquipRebirthBoost()
 end
 
 -- >>> FIN PARTE 2 (sigue la Parte 3) <<<
-
 -- >>> PARTE 3/5 <<<
 
 -- === FAST PUNCH / SPAM PACK ===
@@ -771,7 +774,6 @@ local function UpdateRebirthCounter()
 end
 
 -- >>> FIN PARTE 3 (sigue la Parte 4) <<<
-
 -- >>> PARTE 4/5 <<<
 
 -- === JUGADORES / KILL ===
@@ -1155,7 +1157,6 @@ local function RestoreGraphics()
 end
 
 -- >>> FIN PARTE 4 (sigue la Parte 5) <<<
-
 -- >>> PARTE 5/5 <<<
 
 -- === UI (WindUI: temas de color + pestañas laterales) ===
