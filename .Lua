@@ -1062,6 +1062,119 @@ local function RebirthReport()
         FormatNum(reb), FormatNum(gained), FormatNum(gained / hours), tostring(math.floor(Perf.Ping or 0)), Perf.Fps))
 end
 
+-- === CALCULADORA (fuerza / durabilidad / renacimientos) ===
+-- Mide lo ganado desde que cargó el script (o desde "Reiniciar medición") y lo
+-- proyecta por hora, día, semana y mes (mes = 30 días). Solo cuenta aumentos:
+-- al renacer, fuerza y durabilidad bajan y esa caída no se resta.
+local CALC = { t0 = nil, last = {}, gain = { str = 0, dur = 0, reb = 0 }, paragraph = nil, lastUi = 0 }
+local CALC_PERIODS = { { "Hora", 3600 }, { "Día", 86400 }, { "Semana", 604800 }, { "Mes", 2592000 } }
+
+-- Busca un valor numérico por nombre en leaderstats y en el jugador
+local function FindStatValue(name)
+    local holders = { player:FindFirstChild("leaderstats"), player }
+    for _, holder in ipairs(holders) do
+        local v = holder and holder:FindFirstChild(name)
+        if v and v:IsA("ValueBase") then return ToNum(v.Value) end
+    end
+    local low = string.lower(name)
+    for _, holder in ipairs(holders) do
+        if holder then
+            for _, c in ipairs(holder:GetChildren()) do
+                if c:IsA("ValueBase") and string.find(string.lower(c.Name), low, 1, true) then
+                    return ToNum(c.Value)
+                end
+            end
+        end
+    end
+    return nil
+end
+
+local function CalcFmt(v)
+    if v >= 1000 then return FormatNum(v) end
+    local s = string.format("%.1f", v)
+    if s:sub(-2) == ".0" then s = s:sub(1, -3) end
+    return s
+end
+
+local function CalcTime(sec)
+    sec = math.floor(sec)
+    return string.format("%dh %02dm %02ds", math.floor(sec / 3600), math.floor((sec % 3600) / 60), sec % 60)
+end
+
+local function CalcUpdate()
+    local s, d, r = FindStatValue("Strength"), FindStatValue("Durability"), FindStatValue("Rebirths")
+    local L = CALC.last
+    if not CALC.t0 then
+        CALC.t0 = tick()
+    else
+        if s and L.str and s > L.str then CALC.gain.str = CALC.gain.str + (s - L.str) end
+        if d and L.dur and d > L.dur then CALC.gain.dur = CALC.gain.dur + (d - L.dur) end
+        if r and L.reb and r > L.reb then CALC.gain.reb = CALC.gain.reb + (r - L.reb) end
+    end
+    L.str, L.dur, L.reb = s, d, r
+end
+
+local function CalcReset()
+    CALC.t0 = nil
+    CALC.last = {}
+    CALC.gain = { str = 0, dur = 0, reb = 0 }
+    CalcUpdate()
+    Notify("Calculadora", "Medición reiniciada.")
+end
+
+-- Devuelve filas { nombre, ganado, "Hora: x | Día: x | Semana: x | Mes: x" } o nil si aún mide
+local function CalcRows()
+    local elapsed = CALC.t0 and (tick() - CALC.t0) or 0
+    if elapsed < 10 then return nil, elapsed end
+    local rows = {}
+    local function add(name, gain, found)
+        if not found then
+            rows[#rows + 1] = { name, nil, "no encontrada en este juego" }
+            return
+        end
+        local rate = gain / elapsed
+        local parts = {}
+        for _, p in ipairs(CALC_PERIODS) do
+            parts[#parts + 1] = p[1] .. ": " .. CalcFmt(rate * p[2])
+        end
+        rows[#rows + 1] = { name, gain, table.concat(parts, " | ") }
+    end
+    add("Fuerza", CALC.gain.str, CALC.last.str ~= nil)
+    add("Durabilidad", CALC.gain.dur, CALC.last.dur ~= nil)
+    add("Renacimientos", CALC.gain.reb, CALC.last.reb ~= nil)
+    return rows, elapsed
+end
+
+local function CalcText()
+    local rows, elapsed = CalcRows()
+    if not rows then return "Midiendo... espera unos segundos." end
+    local lines = { "Tiempo medido: " .. CalcTime(elapsed) }
+    for _, r in ipairs(rows) do
+        lines[#lines + 1] = r[2] and string.format("%s (ganado: %s)", r[1], CalcFmt(r[2])) or r[1]
+        lines[#lines + 1] = "  " .. r[3]
+    end
+    return table.concat(lines, "\n")
+end
+
+local function CalcNotify()
+    local rows = CalcRows()
+    if not rows then return Notify("Calculadora", "Midiendo... espera unos segundos.") end
+    for _, r in ipairs(rows) do
+        Notify(r[1], (r[2] and ("Ganado: " .. CalcFmt(r[2]) .. "\n") or "") .. (r[3]:gsub(" | ", "\n")))
+    end
+end
+
+-- Se llama cada segundo; refresca el panel de la interfaz cada 2 s
+local function CalcTick()
+    CalcUpdate()
+    local now = tick()
+    if CALC.paragraph and now - CALC.lastUi >= 2 then
+        CALC.lastUi = now
+        local text = CalcText()
+        pcall(function() CALC.paragraph:SetDesc(text) end)
+    end
+end
+
 -- === ANTI LAG ===
 local antiLagThread = nil
 local function StartAntiLag()
@@ -1416,6 +1529,21 @@ if Window then
     end
 
     ------------------------------------------------------------------
+    -- CALCULADORA (fuerza / durabilidad / renacimientos)
+    ------------------------------------------------------------------
+    local tabCalc = NewTab("Calculadora", "calculator")
+    if tabCalc then
+        SafeCall(function()
+            CALC.paragraph = tabCalc:Paragraph({
+                Title = "Fuerza · Durabilidad · Renacimientos",
+                Desc = "Midiendo... espera unos segundos.",
+            })
+        end)
+        Btn(tabCalc, "Ver en notificaciones", CalcNotify)
+        Btn(tabCalc, "Reiniciar medición", CalcReset)
+    end
+
+    ------------------------------------------------------------------
     -- AJUSTES (color del menú)
     ------------------------------------------------------------------
     local tabSet = NewTab("Ajustes", "settings")
@@ -1465,6 +1593,7 @@ Track(RunService.Heartbeat:Connect(function()
         lastFpsTime = now
         Perf.Ping = ReadPing()
         UpdateRebirthCounter()
+        pcall(CalcTick)
     end
 end))
 
